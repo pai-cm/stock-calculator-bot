@@ -6,11 +6,11 @@ from langchain_upstage import ChatUpstage
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
+from langgraph.prebuilt import ToolNode, tools_condition
 from psycopg import AsyncConnection
 from psycopg.rows import dict_row
-from pydantic import SecretStr
 
-from src.agent.nodes import AgentNode, BasicToolNode, LangGraphAgentState
+from src.agent.nodes import AgentNode, LangGraphAgentState
 from src.agent.settings import AgentSettings
 from src.agent.tools import calculator, get_stock_price
 
@@ -45,7 +45,7 @@ async def create_langgraph_agent(model: str) -> CompiledStateGraph:
 
     tool_llm = llm.bind_tools(tools)
     agent_node = AgentNode(llm=tool_llm)
-    tool_node = BasicToolNode(tools=tools)
+    tool_node = ToolNode(tools=tools)
 
     settings = AgentSettings()
 
@@ -62,8 +62,6 @@ async def create_langgraph_agent(model: str) -> CompiledStateGraph:
     graph_builder.add_node("tools", tool_node)
     graph_builder.add_edge(START, "agent")
     graph_builder.add_edge("tools", "agent")
-    graph_builder.add_conditional_edges(
-        "agent", route_tools, {"tools": "tools", END: END}
-    )
+    graph_builder.add_conditional_edges("agent", tools_condition)
 
     return graph_builder.compile(checkpointer=checkpointer)

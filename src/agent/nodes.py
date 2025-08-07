@@ -1,8 +1,7 @@
-import json
 from typing import Annotated, Sequence, TypedDict
 
 from langchain.prompts import ChatPromptTemplate, MessagesPlaceholder
-from langchain_core.messages import AIMessage, BaseMessage, SystemMessage, ToolMessage
+from langchain_core.messages import BaseMessage, SystemMessage
 from langchain_core.runnables import Runnable, RunnableConfig
 from langgraph.graph.message import add_messages
 
@@ -30,40 +29,9 @@ class AgentNode:
         callbacks = config.get("configurable", {}).get("callbacks", [])
         output_message = await self.chain.ainvoke(
             {"messages": messages},
-            config={"callbacks": callbacks},
-            # config={**config},
+            # config={"callbacks": callbacks},
+            config={**config},
         )
         return {
             "messages": [output_message],
         }
-
-
-class BasicToolNode:
-    """마지막 메시지에서 Tool Calls를 붙여야 함"""
-
-    def __init__(self, tools: list) -> None:
-        self.tools_by_name = {tool.name: tool for tool in tools}
-
-    def __call__(self, state: LangGraphAgentState) -> LangGraphAgentState:
-        if messages := state.get("messages", []):
-            message = messages[-1]
-        else:
-            raise ValueError("No message found in input")
-
-        if not isinstance(message, AIMessage) or not message.tool_calls:
-            return {"messages": []}
-
-        outputs = []
-        for tool_call in message.tool_calls:
-            tool_result = self.tools_by_name[tool_call["name"]].invoke(
-                tool_call["args"]
-            )
-            outputs.append(
-                ToolMessage(
-                    content=json.dumps(tool_result),
-                    name=tool_call["name"],
-                    tool_call_id=tool_call["id"],
-                )
-            )
-
-        return {"messages": outputs}
